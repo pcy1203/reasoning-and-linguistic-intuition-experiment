@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>자기보고식 설문에서의 확률 추론</title>
+<meta name="claude:search" content="한국어 자기보고식 설문. 7점 척도 문항 7개씩 두 페이지에 답한 뒤, 일곱 항목마다 떠올린 기간을 일수로 적고 확률을 0.00~1.00 슬라이더나 날 수로 답한다. 흰 바탕에 남색 버튼을 쓴 구글 폼 형태의 설문지이며, 문항표와 화면 이동 도구가 있다.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{color-scheme:light;--navy:#003458;--navy2:#00294a;--pale:#ebf0f4;--qbg:#f1f6fb;--ink:#191f28;--ink2:#4e5968;--ink3:#667180;--line:#e5e8eb;--line2:#c6cdd4;--soft:#f5f7f9;--red:#c81e2e}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.6 'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;letter-spacing:-.01em;word-break:keep-all;overflow-wrap:anywhere;overflow-x:clip}
+button,input,select{font:inherit;letter-spacing:inherit;color:inherit}
+h1,h2,h3,p,ol,ul,fieldset{margin:0;padding:0;border:0}
+h1{font-size:clamp(24px,4.5vw,30px);line-height:1.35;letter-spacing:-.02em;outline:0}
+:focus-visible{outline:3px solid rgba(0,52,88,.35);outline-offset:2px}
+h1:focus-visible{outline:0}
+.btn{min-height:52px;min-width:150px;padding:0 26px;border:0;border-radius:10px;background:var(--navy);color:#fff;font-size:17px;font-weight:700;cursor:pointer}
+.btn:hover{background:var(--navy2)}
+.sr{position:absolute;opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 16px;background:#fff7d6;border-bottom:1px solid #ead98f;font-size:14px}
+#tools[hidden]{display:none}
+#tools label{display:flex;align-items:center;gap:6px}
+#tools select,#tools button{min-height:36px;padding:0 10px;border:1px solid #cdb95f;border-radius:8px;background:#fff;font-size:14px;cursor:pointer}
+header{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff}
+header>div{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:56px;padding:0 clamp(16px,4vw,40px);font-weight:700}
+header span{flex:none;font-size:14px;font-weight:500}
+#bar{height:4px;background:rgba(255,255,255,.2)}
+#bar i{display:block;height:100%;width:0;background:#8fc1e6;transition:width .3s}
+main{max-width:752px;margin:auto;padding:36px 16px 72px;display:grid;gap:20px}
+</style>
+<div id="tools">
+  <b>미리보기 도구</b>
+  <label for="jump">화면 <select id="jump"></select></label>
+  <label for="list">제시 목록 <select id="list"><option value="A">A</option><option value="B">B</option></select></label>
+  <button id="showItems">문항표 보기</button>
+  <button id="showRes">응답 확인</button>
+  <button id="fill">임의로 답 채우기</button>
+</div>
+<header><div>자기보고식 설문에서의 확률 추론 <span id="meta"></span></div><div id="bar" style="display:block;padding:0;min-height:0"><i></i></div></header>
+
+<style>
+.lead{color:var(--ink2);font-size:17px}
+.card{padding:22px clamp(16px,3.5vw,26px);border:1px solid var(--line);border-radius:14px;display:grid;gap:16px}
+.card.miss{border-color:var(--red)}
+.card h2{font-size:18px;line-height:1.5;font-weight:600}
+.scale{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(5px,1.2vw,8px)}
+.scale label{position:relative;display:grid;place-items:center;height:48px;border:1px solid var(--line2);border-radius:10px;color:var(--ink2);font-weight:500;cursor:pointer}
+.scale label:hover{border-color:var(--navy);color:var(--navy)}
+.scale label:has(:checked){background:var(--navy);border-color:var(--navy);color:#fff}
+label:has(.sr:focus-visible){outline:3px solid rgba(0,52,88,.35);outline-offset:2px}
+.ends{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--ink3);margin-top:7px}
+.foot{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:10px 18px;padding-top:8px}
+.foot p{font-size:14px;color:var(--ink3)}
+.foot .err{color:var(--red);flex-basis:100%;text-align:right}
+.p-row{display:grid;grid-template-columns:44px minmax(0,1fr) 44px 84px;gap:10px;align-items:center}
+.p-row button{height:44px;border:1px solid var(--line2);border-radius:10px;background:#fff;font-size:20px;cursor:pointer}
+.p-row button:disabled{color:var(--line2);cursor:default}
+.p-row input[type=text]{width:100%;height:44px;border:1px solid var(--line2);border-radius:10px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;background:#fff}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:transparent;cursor:pointer;--p:0%}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:9px;background:linear-gradient(90deg,var(--navy) var(--p),var(--line) var(--p))}
+input[type=range]::-moz-range-track{height:8px;border-radius:9px;background:linear-gradient(90deg,var(--navy) var(--p),var(--line) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-9px;border:3px solid #fff;border-radius:50%;background:var(--navy);box-shadow:0 1px 5px rgba(0,0,0,.35)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border:3px solid #fff;border-radius:50%;background:var(--navy);box-shadow:0 1px 5px rgba(0,0,0,.35)}
+.unset input[type=range]::-webkit-slider-thumb{opacity:0}
+.unset input[type=range]::-moz-range-thumb{opacity:0}
+.p-ends{margin:-10px 148px 0 54px}
+.read{text-align:center;font-size:19px;font-weight:600;color:var(--ink2)}
+.read b,.read input{color:var(--navy);font-size:24px;font-weight:700}
+.read input,.per input{width:4.6em;height:46px;margin:0 6px;border:2px solid var(--navy);border-radius:10px;background:#fff;text-align:center;font-variant-numeric:tabular-nums;cursor:text}
+.read input::placeholder{font-size:15px;font-weight:500;color:var(--ink3);opacity:1}
+.how{text-align:center;color:var(--ink2);margin-top:-12px}
+.per input{font-size:24px;font-weight:700;color:var(--navy)}
+.msg{text-align:center;font-size:15px;color:var(--red)}.msg:empty{display:none}
+.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;max-width:440px;margin:auto}
+.quick button{min-height:46px;padding:0 2px;border:1px solid var(--line2);border-radius:10px;background:#fff;color:var(--ink2);font-size:clamp(13px,3.7vw,15px);letter-spacing:-.03em;cursor:pointer}
+.quick button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+.deb .card{animation:in .3s ease}@keyframes in{from{opacity:0;transform:translateY(10px)}}
+.note{color:var(--ink3);font-size:15px}
+.off h2{color:var(--ink3)}
+@media(max-width:520px){.p-row{grid-template-columns:44px minmax(0,1fr) 44px}.p-row input[type=range]{grid-column:1/-1;grid-row:1}.p-ends{margin:6px 0 0}.p-row input[type=text]{grid-row:2;grid-column:2}.p-row button{grid-row:2}}
+.terms section{padding:22px 0;border-bottom:1px solid var(--line)}
+.terms section:first-child{padding-top:0}.terms section:last-child{border:0;padding-bottom:4px}
+.terms h2{font-size:17px;margin-bottom:6px}.terms p{font-size:17px;line-height:1.7;color:var(--ink2)}
+.terms .num1{display:grid;grid-template-columns:24px minmax(0,1fr)}.num1+.num1{margin-top:4px}
+.deb{display:grid;gap:clamp(32px,6vh,56px);padding-block:8px 16px}
+.deb .card{padding:clamp(30px,5vw,44px) clamp(16px,4vw,32px);gap:26px}
+.deb .card h2{text-align:center;font-size:clamp(20px,3.4vw,23px);font-weight:700;text-wrap:balance}
+.deb .card.miss h2{color:var(--red)}
+.tick{display:grid;place-content:center;justify-items:center;gap:14px;min-height:60vh;text-align:center}
+.tick svg{width:104px;height:104px;padding:26px;border-radius:50%;background:var(--pale)}
+.agree{display:flex;gap:12px;align-items:center;padding:16px 18px;border-radius:12px;background:var(--soft);font-weight:600;cursor:pointer}
+.agree input{width:22px;height:22px;accent-color:var(--navy);flex:none}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--ink2)}
+.num td:not(:first-child),.num th:not(:first-child){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+dialog{width:min(1040px,calc(100vw - 24px));max-height:88vh;border:0;border-radius:16px;padding:24px clamp(16px,3vw,32px);color:var(--ink)}
+dialog::backdrop{background:rgba(0,20,40,.5)}
+dialog h2{font-size:20px;margin:0 0 6px}dialog h3{font-size:16px;margin:18px 0 6px}
+dialog>div:first-child{display:flex;justify-content:space-between;gap:16px;align-items:center}
+dialog button,.copy{min-height:44px;padding:0 18px;border:1px solid var(--line2);border-radius:10px;background:#fff;font-weight:600;cursor:pointer}
+dialog ul{padding-left:20px;font-size:15px;color:var(--ink2)}
+#items .wide{min-width:760px}
+</style>
+<main id="app"></main>
+<dialog id="items" aria-label="연구자용 표"></dialog>
+
+<script>
+{
+const ENDPOINT='https://script.google.com/macros/s/AKfycbwaodQJd31illTF7P27msdDPoxCdigqNMalnOMX6f2dt9cKOJ615GTn-d0f2jwJkKCi/exec';
+
+const ITEMS=[
+ {id:1,set:'X',cond:'나는 피곤하면 낮잠을 잔다.',b:'나는 자주 낮잠을 잔다.',why:'평범한 기준',
+  d:{a:'피곤했던 날',na:'피곤하지 않았던 날',ba:'낮잠을 잔 날',bna:'낮잠을 잔 날',hyp:'(과거 경험과 상관없이) 본인이 피곤하다고 가정하면, 낮잠을 잘 확률은 어느 정도인가요?',must:'피곤하면 낮잠을 자야 한다.'}},
+ {id:2,set:'Y',cond:'나는 혼자 살면 외로움을 탄다.',b:'나는 자주 외로움을 탄다.',why:'경험 없음(H3)',
+  d:{a:'혼자 산 날',na:'혼자 살지 않은 날',ba:'외로움을 탄 날',bna:'외로움을 탄 날',hyp:'(과거 경험과 상관없이) 본인이 혼자 산다고 가정하면, 외로움을 탈 확률은 어느 정도인가요?',must:'혼자 살면 외로움을 타야 한다.'}},
+ {id:3,set:'X',cond:'나는 슬픈 영화를 보면 눈물이 난다.',b:'나는 자주 눈물이 난다.',why:'드물지만 중립',
+  d:{a:'슬픈 영화를 본 날',na:'슬픈 영화를 보지 않은 날',ba:'눈물이 난 날',bna:'눈물이 난 날',hyp:'(과거 경험과 상관없이) 본인이 슬픈 영화를 본다고 가정하면, 눈물이 날 확률은 어느 정도인가요?',must:'슬픈 영화를 보면 눈물이 나야 한다.'}},
+ {id:4,set:'Y',cond:'나는 스트레스를 받으면 운동을 한다.',b:'나는 자주 운동을 한다.',why:'A가 자주',
+  d:{a:'스트레스를 받은 날',na:'스트레스를 받지 않은 날',ba:'운동을 한 날',bna:'운동을 한 날',hyp:'(과거 경험과 상관없이) 본인이 스트레스를 받는다고 가정하면, 운동을 할 확률은 어느 정도인가요?',must:'스트레스를 받으면 운동을 해야 한다.'}},
+ {id:5,set:'X',cond:'나는 길에서 쓰러진 사람을 보면 바로 도우러 간다.',b:'나는 자주 남을 돕는다.',why:'A가 드묾',
+  d:{a:'길에서 쓰러진 사람을 본 날',na:'길에서 쓰러진 사람을 보지 않은 날',ba:'바로 도우러 간 날',bna:'다른 사람을 도운 날',hyp:'(과거 경험과 상관없이) 본인이 길에서 쓰러진 사람을 본다고 가정하면, 바로 도우러 갈 확률은 어느 정도인가요?',must:'길에서 쓰러진 사람을 보면 바로 도우러 가야 한다.'}},
+ {id:6,set:'Y',cond:'나는 비가 오면 아침을 먹는다.',b:'나는 자주 아침을 먹는다.',why:'관련성 적음',
+  d:{a:'비가 온 날',na:'비가 오지 않은 날',ba:'아침을 먹은 날',bna:'아침을 먹은 날',hyp:'(과거 경험과 상관없이) 비가 온다고 가정하면, 본인이 아침을 먹을 확률은 어느 정도인가요?',must:'비가 오면 아침을 먹어야 한다.'}},
+ {id:7,set:'X',cond:'나는 화가 나면 욕을 한다.',b:'나는 자주 욕을 한다.',why:'사회적 바람직성 위배',
+  d:{a:'화가 난 날',na:'화가 나지 않은 날',ba:'욕을 한 날',bna:'욕을 한 날',hyp:'(과거 경험과 상관없이) 본인이 화가 났다고 가정하면, 욕을 할 확률은 어느 정도인가요?',must:'화가 나면 욕을 해야 한다.'}}
+];
+const DAYS=30; /* '임의로 답 채우기'가 쓰는 기준 일수 */
+const PERIODS=[['1주',7],['1개월',30],['6개월',180],['1년',365],['5년',1825],['10년',3650]];
+/* ================================================================ */
+
+const $=s=>document.querySelector(s),app=$('#app'),byId=i=>ITEMS.find(x=>x.id==i);
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const DEB=ITEMS.filter(x=>x.d);
+const STEPS=['start','b1','b2',...DEB.map((_,i)=>'d'+i),'done'];
+const NAMES={start:'시작 안내',b1:'문항 1페이지',b2:'문항 2페이지',done:'완료'};
+let S,onset=Date.now();
+const newId=()=>'P'+[...crypto.getRandomValues(new Uint8Array(8))].map(x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%32]).join('');
+const fresh=list=>({pid:newId(),t0:Date.now(),list:list||(Math.random()<.5?'A':'B'),step:'start',ans:{},rt:{},
+  o1:shuffle(ITEMS.map(x=>x.id)),o2:shuffle(ITEMS.map(x=>x.id)),od:shuffle(DEB.map(x=>x.id))});
+/* 같은 짝(조건문/일반 B)은 항상 서로 다른 페이지에 놓입니다 */
+const kind=(it,block)=>((it.set==='X')===(S.list==='A'))===(block===1)?'cond':'b';
+
+const scale=(k,l='전혀 그렇지 않다',r='매우 그렇다')=>`<div><div class="scale" role="radiogroup">${[1,2,3,4,5,6,7].map(n=>`<label><input class="sr" type="radio" name="${k}" id="${k}_${n}" value="${n}" ${S.ans[k]==n?'checked':''}>${n}</label>`).join('')}</div><div class="ends"><span>1 ${l}</span><span>7 ${r}</span></div></div>`;
+const foot=(t='다음',note='다음으로 넘어가면 이 페이지로 돌아올 수 없습니다.')=>`<div class="foot"><p class="err" role="alert"></p><p>${note}</p><button class="btn" id="next">${t}</button></div>`;
+const step=n=>`<button data-d="${n}" aria-label="0.01 ${n<0?'줄이기':'늘리기'}">${n<0?'−':'+'}</button>`;
+const prob=(k,q,l,r)=>`<section class="card prob" data-k="${k}"><h2>${q}</h2><div class="body"><div class="p-row">${step(-1)}<input type="range" id="${k}_r" min="0" max="100" step="1" value="50" aria-label="확률">${step(1)}<input type="text" id="${k}_t" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-label="확률 직접 입력, 0.00에서 1.00 사이"></div><div class="ends p-ends"><span>0.00 ${l}</span><span>1.00 ${r}</span></div></div><p class="read">${k.endsWith('_hyp')?'확률 <b></b>':`<span></span> 중<input type="text" id="${k}_n" class="n" placeholder="직접 입력" inputmode="decimal" autocomplete="off" aria-label="며칠인지 직접 입력">일`}</p><p class="msg" role="alert"></p></section>`;
+
+const block=n=>`<h1 tabindex="-1">각 문장이 자신에게 얼마나 해당하는지 답해 주세요.</h1><p class="lead">오랫동안 고민하기보다, 떠오르는 대로 빠르게 골라 주세요.</p>${S['o'+n].map((id,i)=>{const it=byId(id),t=kind(it,n);return `<section class="card q" data-need="${t}${id}"><h2>${i+1}. ${it[t]}</h2>${scale(t+id)}</section>`}).join('')}${foot()}`;
+const V={
+ start:()=>`<h1 tabindex="-1" style="text-align:center">설문 안내</h1><div class="terms">
+<section><h2>연구 주제</h2><p>본 연구는 2026-2학기 ‘추론과 언어직관’ 수업에서 진행하는 연구로, 자기보고식 설문에서 나타나는 확률 추론을 살펴봅니다.</p></section>
+<section><h2>응답 내용</h2><p class="num1"><span>1)</span><span>일상적인 경험과 성향에 관한 문장 14개를 읽고, 각각 자신에게 얼마나 해당하는지를 1점에서 7점 사이로 답합니다.</span></p><p class="num1"><span>2)</span><span>이후 7가지 상황에 대해 제시되는 질문들에 지난 경험을 떠올려 답합니다.</span></p></section>
+<section><h2>유의사항</h2><p>정답이 없는 과제이니 편안하고 솔직하게 답해 주세요. 특히 1)의 1점에서 7점 사이 답변은 너무 고민하지 말고, 읽자마자 떠오르는 대로 빠르게 골라 주세요. 다음으로 넘어가면 이전 페이지로 돌아올 수 없습니다.</p></section>
+<section><h2>개인정보와 참여</h2><p>별도의 개인정보는 받지 않으며, 응답 기록은 수업의 연구 목적으로만 사용합니다. 진행 중에 언제든 그만둘 수 있고, 그만두어도 불이익은 없습니다.</p></section></div>
+<label class="agree"><input type="checkbox" id="agree" ${S.ans.agree?'checked':''}>위 내용을 확인했으며, 설문 참여에 동의합니다.</label>${foot('시작하기','')}`,
+ b1:()=>block(1),b2:()=>block(2),
+ done:()=>`<div class="tick"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5l5.5 5.5L20 6.5" stroke="#003458" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><h1 tabindex="-1">설문이 끝났습니다</h1><p class="lead">입력하신 내용이 모두 기록되었습니다.<br>설문에 참여해 주셔서 감사합니다. :)</p></div>`
+};
+const deb=i=>{const it=byId(S.od[i]),d=it.d,k='p'+it.id;return `<h1 class="sr" tabindex="-1">상황 ${i+1} / ${DEB.length}</h1><div class="deb">
+<section class="card q per" data-need="${k}_p"><h2>“${it.cond}”<br>문항에 답할 때, 며칠 정도의 경험을 떠올렸나요?</h2><p class="how">칸에 숫자를 직접 입력하거나, 아래에서 골라 주세요.</p><p class="read">지난<input type="text" id="${k}_p_n" placeholder="직접 입력" inputmode="numeric" autocomplete="off" aria-label="떠올린 기간의 일수">일</p><div class="quick">${PERIODS.map(([t,n])=>`<button data-n="${n}">${t} = ${n}일</button>`).join('')}</div><p class="msg" role="alert"></p></section>
+${prob(k+'_a','','전혀 없음','항상')}
+${prob(k+'_ba','','전혀 없음','항상')}
+${prob(k+'_bna',`${d.na} 중에서, ${d.bna}은 어느 정도였나요?`,'전혀 없음','항상')}
+${prob(k+'_hyp',d.hyp,'전혀 없음','반드시')}
+<section class="card q" data-need="${k}_sd"><h2>다음 의견에 얼마나 동의하나요?<br>“${d.must}”</h2>${scale(k+'_sd','전혀 동의하지 않는다','매우 동의한다')}</section></div>${foot(i===DEB.length-1?'마치기':'다음')}`};
+
+const f2=v=>v==null?'–':(+v).toFixed(2),box=v=>v==null?'':v>0&&v<.005?'<0.01':f2(v);
+/* 답으로 보이는 날 수: 10일 이하는 소수 둘째 자리까지, 10일이 넘으면 반올림. 저장하는 비율은 그대로입니다 */
+const two=x=>Math.round(x*100)/100,r2=x=>x>10?Math.round(x):two(x),dn=(v,N)=>r2(v*N);
+/* 질문의 기준이 되는 [A인 날, A가 아닌 날]: 둘 다 10일 이하일 때만 소수, 아니면 둘 다 정수.
+   반올림해서 0일이 되는 쪽은 '0일 중'이 되지 않도록 소수로 둡니다 */
+const split=(A,N)=>{const a=two(A*N),b=two(N-a),n=Math.round(a);return a<=10&&b<=10?[a,b]:n===0||n===N?[r2(a),r2(b)]:[n,N-n]};
+function refresh(c){
+ const k=c.dataset.k,m=k.match(/^(p\d+)_(\w+)$/),part=m?m[2]:'a',N=m?S.ans[m[1]+'_p']:DAYS,A=m?S.ans[m[1]+'_a']:null,v=S.ans[k],d=m&&byId(m[1].slice(1)).d;
+ const D=A==null||N==null?[null,null]:split(A,N),base=part==='ba'?D[0]:part==='bna'?D[1]:N;
+ c.dataset.base=base??'';
+ if(m&&part==='a')c.querySelector('h2').textContent=`지난 ${N}일 중 ${d.a}은 어느 정도였나요?`;
+ if(part==='ba')c.querySelector('h2').textContent=`${d.a} 중에서, ${d.ba}은 어느 정도였나요?`;
+ c.classList.toggle('unset',v==null);
+ const r=c.querySelector('[type=range]'),t=c.querySelector('.p-row [type=text]'),n=c.querySelector('.n');
+ if(v!=null)r.value=Math.round(v*100);r.style.setProperty('--p',(v==null?0:v*100)+'%');
+ r.setAttribute('aria-valuetext',v==null?'아직 고르지 않음':f2(v));
+ if(document.activeElement!==t)t.value=box(v);
+ c.querySelectorAll('[data-d]').forEach(b=>b.disabled=v==null);
+ if(n){c.querySelector('.read span').textContent=base+'일';if(document.activeElement!==n)n.value=v==null||base==null?'':dn(v,base)}
+ else c.querySelector('.read b').textContent=v==null?'–':Math.round(v*100)+'%';
+}
+/* 앞 질문에 답해야 다음 질문이 나타납니다. 해당하는 날이 0일인 질문은 나오지 않습니다 */
+let fresh_=null;
+function flow(){
+ const w=app.querySelector('.deb');if(!w)return;let open=true,last;
+ w.querySelectorAll(':scope>.card').forEach(c=>{const k=c.dataset.need||c.dataset.k,A=S.ans[k.split('_')[0]+'_a'],skip=/_ba$/.test(k)&&A===0||/_bna$/.test(k)&&A===1;
+  const was=c.hidden;c.hidden=skip||!open;if(was&&!c.hidden)fresh_=c;if(!c.hidden)last=k;if(!skip&&S.ans[k]==null)open=false});
+ app.querySelector('.foot').hidden=!/_sd$/.test(last);
+ w.querySelectorAll('.per').forEach(c=>{const k=c.dataset.need,N=S.ans[k],i=c.querySelector('input');
+  if(document.activeElement!==i)i.value=N??'';
+  c.querySelectorAll('[data-n]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===N))});
+}
+const sync=()=>{app.querySelectorAll('.prob').forEach(refresh);flow()};
+const seek=()=>{if(fresh_){fresh_.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});fresh_=null}};
+const put=(k,v)=>{S.ans[k]=v;S.rt[k]=Date.now()-onset;ok(k);sync()};
+/* 기간이 바뀌면 그 기간에 대한 답은 지웁니다 */
+const period=(k,N,how)=>{if(S.ans[k]!==N){const q=k.slice(0,-2);['_a','_ba','_bna'].forEach(x=>delete S.ans[q+x])}S.ans[k]=N;S.ans[k+'how']=how;S.rt[k]=Date.now()-onset;ok(k);sync()};
+const ok=k=>{const c=app.querySelector(`[data-need="${k}"],[data-k="${k}"]`);if(c){c.classList.remove('miss');const m=c.querySelector('.msg');if(m)m.textContent=''}const e=app.querySelector('.err');if(e)e.textContent=''};
+
+function calc(id){const g=x=>S.ans['p'+id+'_'+x],p=g('p'),a=g('a'),ba=a===0?null:g('ba'),bn=a===1?null:g('bna');
+ const has=a!=null&&(a===0||ba!=null),all=has&&(a===1||bn!=null);
+ return{p,a,ba,bna:bn,hyp:g('hyp'),and:has?a*(ba||0):null,mat:has?1-a*(1-(ba||0)):null,b:all?a*(ba||0)+(1-a)*(bn||0):null,rel:ba!=null&&bn!=null?ba-bn:null,sd:g('sd')}}
+const results=()=>`<div><h2>응답 확인</h2><button id="cl">닫기</button></div><p class="note">이번 응답의 점수와 계산값입니다.</p><div class="scroll"><table class="num"><thead><tr>${['문항','조건문 점수','일반 B 점수','기간(일)','P(A)','P(B|A)','P(B|¬A)','가정 P(B|A)','P(A∧B)','P(¬A∨B)','P(B)','관련성','바람직성'].map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${DEB.map(x=>{const c=calc(x.id);return `<tr><td>${x.id}</td><td>${S.ans['cond'+x.id]||'–'}</td><td>${S.ans['b'+x.id]||'–'}</td><td>${c.p||'–'}</td>${[c.a,c.ba,c.bna,c.hyp,c.and,c.mat,c.b,c.rel].map(v=>`<td>${f2(v)}</td>`).join('')}<td>${c.sd||'–'}</td></tr>`}).join('')}</tbody></table></div><div class="foot"><p id="cp" role="status">${ENDPOINT?'설문을 끝까지 마치면 저장됩니다.':'저장 주소가 비어 있어 응답은 저장되지 않습니다.'}</p><button class="copy" id="copy">응답 CSV 복사</button></div>`;
+function csv(){const R=[['list','section','position','item','measure','value','last_response_ms','text']];
+ [1,2].forEach(n=>S['o'+n].forEach((id,i)=>{const it=byId(id),t=kind(it,n);R.push([S.list,'rating'+n,i+1,id,t==='cond'?'conditional':'b_only',S.ans[t+id]??'',S.rt[t+id]??'',it[t]])}));
+ S.od.forEach((id,i)=>{const c=calc(id),it=byId(id);[['p','reference_days'],['a','p_a'],['ba','p_b_given_a'],['bna','p_b_given_not_a'],['hyp','p_b_given_a_hypothetical'],['and','calc_conjunction'],['mat','calc_material'],['b','calc_p_b'],['rel','calc_relevance'],['sd','desirability']].forEach(([m,nm])=>R.push([S.list,'probability',i+1,id,nm,c[m]==null?'':Math.round(c[m]*1e6)/1e6,c[m]==null?'':S.rt['p'+id+'_'+m]??'',m==='sd'?it.d.must:it.cond]));R.push([S.list,'probability',i+1,id,'reference_source',S.ans['p'+id+'_phow']||'','',it.cond])});
+ return R.map(r=>r.map(x=>/[",\n]/.test(x)?`"${String(x).replace(/"/g,'""')}"`:x).join(',')).join('\n')}
+
+/* 저장 주소가 있으면 참여자용 화면. 주소 끝에 #test 를 붙이면 도구가 보이고 is_test=TRUE 로 저장됩니다 */
+const isTest=location.hash==='#test',preview=isTest||(!ENDPOINT&&location.hash!=='#survey');
+const KEY='prob-survey-v1',store=!preview&&!!ENDPOINT;
+const save=()=>{if(store)try{localStorage.setItem(KEY,JSON.stringify({...S,at:Date.now()}))}catch{}};
+const load=()=>{if(store)try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&(d.step==='done'||Date.now()-d.at<864e5))return d}catch{}return null};
+async function call(url,opt={}){const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
+ try{const r=await fetch(url,{...opt,signal:c.signal}),j=await r.json();if(!j.ok)throw Error(j.error);return j}finally{clearTimeout(t)}}
+function payload(){const base={participant_id:S.pid,is_test:isTest,list:S.list},r6=x=>x==null?null:Math.round(x*1e6)/1e6;
+ return{participant:{...base,duration_s:Math.round((Date.now()-S.t0)/1000)},
+ ratings:[1,2].flatMap(n=>S['o'+n].map((id,i)=>{const it=byId(id),t=kind(it,n);return{...base,page:n,position:i+1,item:id,role:it.why,type:t==='cond'?'conditional':'b_only',sentence:it[t],rating:S.ans[t+id],last_response_ms:S.rt[t+id]}})),
+ probabilities:S.od.map((id,i)=>{const it=byId(id),c=calc(id);return{...base,position:i+1,item:id,role:it.why,conditional:it.cond,rating_conditional:S.ans['cond'+id],rating_b:S.ans['b'+id],reference_days:c.p,reference_source:S.ans['p'+id+'_phow'],p_a:r6(c.a),p_b_given_a:r6(c.ba),p_b_given_not_a:r6(c.bna),p_b_given_a_hypothetical:r6(c.hyp),calc_conjunction:r6(c.and),calc_material:r6(c.mat),calc_p_b:r6(c.b),calc_relevance:r6(c.rel),desirability:c.sd}})}}
+/* 저장에 성공했을 때만 완료 화면으로 넘어갑니다 */
+async function finish(){
+ if(!ENDPOINT)return go('done');
+ const b=$('#next'),e=app.querySelector('.err');b.textContent='저장 중…';app.inert=true;e.textContent='';
+ const body=JSON.stringify(payload());
+ for(let i=0;i<3;i++){try{await call(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body});app.inert=false;return go('done')}
+  catch{if(i<2)await new Promise(r=>setTimeout(r,1000*(i+1)))}}
+ app.inert=false;b.textContent='다시 보내기';e.textContent='응답을 저장하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 눌러 주세요. 답한 내용은 그대로 있습니다.';
+}
+function render(){
+ const i=STEPS.indexOf(S.step);
+ app.innerHTML=S.step[0]==='d'&&S.step!=='done'?deb(+S.step.slice(1)):V[S.step]();
+ sync();fresh_=null;
+ $('#bar i').style.width=i/(STEPS.length-1)*100+'%';
+ $('#meta').textContent=S.step==='start'||S.step==='done'?'':`${i} / ${STEPS.length-2}`;
+ $('#jump').value=S.step;$('#list').value=S.list;
+}
+function go(s){if(S.step==='start'&&s==='b1')S.t0=Date.now();S.step=s;save();onset=Date.now();render();scrollTo(0,0);app.querySelector('h1').focus({preventScroll:true})}
+function next(){
+ const e=app.querySelector('.err');
+ if(S.step==='start'&&!S.ans.agree){e.textContent='동의 항목에 표시해 주세요.';return}
+ const miss=[...app.querySelectorAll('.card.q,.prob')].filter(c=>!c.hidden&&S.ans[c.dataset.need||c.dataset.k]==null);
+ if(miss.length){miss.forEach(c=>c.classList.add('miss'));e.textContent=`아직 답하지 않은 문항이 ${miss.length}개 있습니다.`;miss[0].scrollIntoView({block:'center'});return}
+ const to=STEPS[STEPS.indexOf(S.step)+1];to==='done'?finish():go(to);
+}
+app.addEventListener('click',e=>{const t=e.target;
+ if(t.id==='next')next();
+ else if(t.type==='range'){put(t.closest('.prob').dataset.k,t.value/100);seek()}
+ else if(t.dataset.n){period(t.closest('.per').dataset.need,+t.dataset.n,'button');seek()}
+ else if(t.dataset.d){const k=t.closest('.prob').dataset.k;put(k,Math.max(0,Math.min(100,Math.round(S.ans[k]*100)+ +t.dataset.d))/100)}});
+app.addEventListener('input',e=>{const t=e.target,c=t.closest('.prob');
+ if(t.type==='range')put(c.dataset.k,t.value/100);
+ else if(t.closest('.per')){if(/^[1-9]\d{0,4}$/.test(t.value.trim()))period(t.closest('.per').dataset.need,+t.value,'typed')}
+ else if(t.className==='n'){const x=t.value.trim().replace(',','.'),b=+c.dataset.base;if(/^\d+(\.\d{1,2})?$/.test(x)&&+x<=b)put(c.dataset.k,b?+x/b:0)}
+ else if(c&&t.type==='text'){const s=t.value.trim().replace(',','.');if(/^(0|1|0?\.\d{1,2}|1\.0{1,2})$/.test(s))put(c.dataset.k,+s)}
+ else if(t.type==='radio'){S.ans[t.name]=/^\d$/.test(t.value)?+t.value:t.value;S.rt[t.name]=Date.now()-onset;ok(t.name);flow()}
+ else if(t.id==='agree'){S.ans.agree=t.checked;app.querySelector('.err').textContent=''}});
+app.addEventListener('change',seek);
+['input','click'].forEach(x=>app.addEventListener(x,save));
+app.addEventListener('focusout',e=>{const t=e.target,c=t.closest('.prob,.per');if(!c||t.type!=='text')return;
+ const x=t.value.trim().replace(',','.'),m=c.querySelector('.msg');let bad='';
+ if(c.matches('.per')){if(x&&!/^[1-9]\d{0,4}$/.test(x))bad='1 이상의 숫자로 입력해 주세요.'}
+ else if(t.className==='n'){if(x&&(!/^\d+(\.\d{0,2})?$/.test(x)||+x>+c.dataset.base))bad=`0에서 ${c.dataset.base} 사이의 숫자로 입력해 주세요.`}
+ else if(x&&x!==box(S.ans[c.dataset.k])&&!/^(0|1|0?\.\d{1,2}|0\.|1\.0{0,2})$/.test(x))bad='0.00에서 1.00 사이의 값을 소수 둘째 자리까지 입력해 주세요.';
+ setTimeout(sync);m.textContent=bad});
+
+/* 미리보기 도구 */
+$('#tools').hidden=!preview;
+$('#jump').innerHTML=STEPS.map(s=>`<option value="${s}">${NAMES[s]||'확률 '+(+s.slice(1)+1)}</option>`).join('');
+$('#jump').onchange=e=>go(e.target.value);
+$('#list').onchange=e=>{const s=S.step;S.list=e.target.value;go(s)};
+$('#fill').onclick=()=>{const r=()=>1+(Math.random()*7|0),p=()=>Math.round(Math.random()*100)/100;S.ans.agree=true;
+ ITEMS.forEach(x=>{S.ans['cond'+x.id]??=r();S.ans['b'+x.id]??=r()});
+ DEB.forEach(x=>{S.ans[`p${x.id}_p`]??=DAYS;S.ans[`p${x.id}_phow`]??='button';['a','ba','bna','hyp'].forEach(m=>S.ans[`p${x.id}_${m}`]??=p());S.ans[`p${x.id}_sd`]??=r()});render()};
+$('#showRes').onclick=()=>{const D=$('#items');D.innerHTML=results();D.showModal();$('#cl').onclick=()=>D.close();
+ $('#copy').onclick=()=>navigator.clipboard.writeText(csv()).then(()=>$('#cp').textContent='복사했습니다. 스프레드시트에 붙여 넣으세요.',()=>$('#cp').textContent='이 브라우저에서는 복사하지 못했습니다.')};
+$('#showItems').onclick=()=>{const D=$('#items');
+ D.innerHTML=`<div><h2 id="it">문항표</h2><button id="cl">닫기</button></div>
+<h3>7점 척도 문항 7쌍</h3><div class="scroll"><table class="wide"><thead><tr><th>번호</th><th>조건문</th><th>일반 B</th><th>목록 A의 조건문 위치</th><th>확률 페이지</th><th>역할</th></tr></thead><tbody>${ITEMS.map(x=>`<tr><td>${x.id}</td><td>${x.cond}</td><td>${x.b}</td><td>${x.set==='X'?1:2}페이지</td><td>${x.d?'<b>사용</b>':'–'}</td><td>${x.why}</td></tr>`).join('')}</tbody></table></div>
+<p class="note">일반 B 문항은 조건문과 반대쪽 페이지에 나옵니다. 목록 B에서는 위치가 모두 바뀝니다.</p>
+${DEB.map(({id,d})=>`<h3>${id}번 확률 페이지</h3><ul><li>기간: 이 문항에 답할 때, 며칠 정도의 경험을 떠올렸나요?</li><li>P(A): 지난 n일 중 ${d.a}은 어느 정도였나요?</li><li>P(B|A): ${d.a} 중에서, ${d.ba}은 어느 정도였나요?</li><li>P(B|¬A): ${d.na} 중에서, ${d.bna}은 어느 정도였나요?</li><li>가정 P(B|A): ${d.hyp}</li><li>바람직성: “${d.must}”</li></ul>`).join('')}`;
+ D.showModal();$('#cl').onclick=()=>D.close()};
+
+const start=d=>{const same=(a,b)=>a?.length===b.length&&b.every(x=>a.includes(x.id));d=load()||d;S=d&&d.pid&&STEPS.includes(d.step)&&same(d.o1,ITEMS)&&same(d.o2,ITEMS)&&same(d.od,DEB)?d:fresh();render();
+ if(ENDPOINT&&S.step==='start')call(ENDPOINT+'?action=assign').then(j=>{if(S.step==='start'&&/^[AB]$/.test(j.list)){S.list=j.list;$('#list').value=S.list;save()}}).catch(()=>{})};
+const h=window.claude?.hot;h?.snapshot?.(()=>S);
+h?.ready?h.ready(start):start(h?.data);
+}
+</script>
+</body>
+</html>
